@@ -133,7 +133,7 @@ object Moteur {
     }
 
     private fun anniversaire(v: Vie, r: Random) {
-        val famille = v.persos.filter { it.role.famille && it.role != Role.MOI }
+        val famille = v.persos.filter { it.role.famille && it.role != Role.MOI && it.age(v.age) in 6..92 }.ifEmpty { v.amis }
         val donneur = famille.randomOrNull(r)
         val cadeau = Cadeaux.pour(v.age, r)
         val qui = donneur?.let { (if (it.role == Role.PARENT || it.role == Role.PAPI || it.role == Role.TONTON) v.nomRole(it) else it.prenom) }
