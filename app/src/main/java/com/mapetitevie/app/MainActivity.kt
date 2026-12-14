@@ -44,9 +44,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         Lecteur.init(this)
+        val demo = intent.getStringExtra("demo")
         setContent {
             MaterialTheme(colorScheme = lightColorScheme(primary = Violet, secondary = Rose, background = Fond, surface = Color.White)) {
-                Surface(color = Fond) { App() }
+                Surface(color = Fond) { App(demo) }
             }
         }
     }
@@ -59,9 +60,17 @@ private sealed class Ecran {
 }
 
 @Composable
-fun App() {
+fun App(demo: String? = null) {
     val ctx = LocalContext.current
-    var ecran by remember { mutableStateOf<Ecran>(Ecran.Accueil) }
+    var ecran by remember {
+        mutableStateOf<Ecran>(
+            when {
+                demo == "editeur" -> Ecran.Creation
+                demo?.toIntOrNull() != null -> Ecran.Jeu(vieDemo(demo.toInt()).also { Sauvegarde.garder(ctx, it) })
+                else -> Ecran.Accueil
+            },
+        )
+    }
     when (val e = ecran) {
         Ecran.Accueil -> Accueil(onNouvelle = { ecran = Ecran.Creation }, onOuvrir = { ecran = Ecran.Jeu(it) })
         Ecran.Creation -> {
@@ -127,6 +136,24 @@ private fun Accueil(onNouvelle: () -> Unit, onOuvrir: (Vie) -> Unit) {
             dismissButton = { TextButton(onClick = { aEffacer = null }) { Text("Garder") } },
         )
     }
+}
+
+/** Pour les essais : une vie inventée qui avance toute seule jusqu'à [age] ans. */
+fun vieDemo(age: Int): Vie {
+    val r = Random(age.toLong())
+    fun p(id: Int, role: Role, fille: Boolean) = Perso(id, prenomAuHasard(role, fille, r), role, apparenceAuHasard(fille, r), listOf(Trait.entries.random(r)), role.ecart)
+    val v = Moteur.nouvelleVie(p(1, Role.MOI, true).copy(prenom = "Emma"), listOf(p(2, Role.PARENT, true), p(3, Role.PARENT, false), p(4, Role.PAPI, true)), listOf(Animal(5, "Biscuit", 0, 0, 0)), age.toLong() + 7)
+    var pas = 0
+    while (v.age < age && pas++ < 3000) {
+        when (val m = v.enAttente.firstOrNull()) {
+            null -> { Moteur.activites(v).firstOrNull()?.let { Moteur.faire(v, it); Moteur.ok(v) }; Moteur.grandir(v) }
+            is Moment.Nouvelle, is Moment.Resultat -> Moteur.ok(v)
+            is Moment.Choix -> Moteur.repondre(v, r.nextInt(m.options.size))
+            is Moment.Creer -> Moteur.creer(v, p(0, m.role, r.nextBoolean()))
+            is Moment.NouvelAnimal -> Moteur.adopter(v, "Caramel", 1, 1)
+        }
+    }
+    return v
 }
 
 fun ansTexte(age: Int) = if (age <= 1) "$age an" else "$age ans"
